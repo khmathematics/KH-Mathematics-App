@@ -134,6 +134,7 @@
 
     const params = new URLSearchParams(window.location.search);
     const phone = (params.get('phone') || '').replace(/\D/g, '');
+    const studentName = (params.get('name') || 'KH 學生').trim();
     const docId = (params.get('doc') || '').trim();
     const title = params.get('title') || 'KH Mathematics Notes';
     const dateStr = new Date().toISOString().slice(0, 10);
@@ -160,7 +161,8 @@
     async function renderAllPages() {
       const wrap = document.getElementById('viewerWrap');
       wrap.innerHTML = '';
-      const wmText = `KH MATHS · ${/^\d{8}$/.test(phone) ? phone : 'UNVERIFIED'} · ${dateStr}`;
+      const idPart = /^\d{8}$/.test(phone) ? phone : 'UNVERIFIED';
+const wmText = `KH mathematics - ${idPart} - ${studentName} - ${dateStr}開啟`;
 
       for (let p = 1; p <= pdfDoc.numPages; p++) {
         const page = await pdfDoc.getPage(p);
@@ -175,7 +177,7 @@
 
         const wm = document.createElement('div');
         wm.className = 'watermark-layer';
-        for (let i = 0; i < 9; i++) {
+        for (let i = 0; i < 24; i++) {
           const item = document.createElement('div');
           item.className = 'wm-item';
           item.textContent = wmText;
