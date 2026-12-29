@@ -162,7 +162,8 @@
       const wrap = document.getElementById('viewerWrap');
       wrap.innerHTML = '';
       const idPart = /^\d{8}$/.test(phone) ? phone : 'UNVERIFIED';
-const wmText = `KH mathematics - ${idPart} - ${studentName} - ${dateStr}開啟`;
+const idPart = /^\d{8}$/.test(phone) ? phone : 'UNVERIFIED';
+const wmText = `KH Mathematics ：\n只供以下學生參考\n${studentName}\n${idPart}\n${dateStr}`;
 
       for (let p = 1; p <= pdfDoc.numPages; p++) {
         const page = await pdfDoc.getPage(p);
@@ -177,7 +178,7 @@ const wmText = `KH mathematics - ${idPart} - ${studentName} - ${dateStr}開啟`;
 
         const wm = document.createElement('div');
         wm.className = 'watermark-layer';
-        for (let i = 0; i < 24; i++) {
+        for (let i = 0; i < 1; i++) {
           const item = document.createElement('div');
           item.className = 'wm-item';
           item.textContent = wmText;
