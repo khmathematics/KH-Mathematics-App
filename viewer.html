@@ -8,6 +8,8 @@
     * {
       box-sizing: border-box;
       -webkit-user-select: none;
+      -moz-user-select: none;
+      -ms-user-select: none;
       user-select: none;
       -webkit-touch-callout: none;
     }
@@ -31,9 +33,10 @@
       background: rgba(10, 25, 47, 0.96);
       border-bottom: 1px solid rgba(234, 228, 218, 0.18);
     }
-    .doc-title { font-size: 15px; font-weight: 700; }
+    .title-wrap { min-width: 0; }
+    .doc-title { font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .doc-meta { font-size: 12px; color: #EAE4DA; opacity: 0.85; }
-    .controls { display: flex; align-items: center; gap: 8px; }
+    .controls { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
     .btn {
       border: 1px solid rgba(234, 228, 218, 0.35);
       background: transparent;
@@ -59,7 +62,12 @@
       overflow: hidden;
       box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
     }
-    .page-card canvas { display: block; width: 100%; height: auto; pointer-events: none; }
+    .page-card canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      pointer-events: none;
+    }
     .watermark-layer {
       position: absolute;
       inset: 0;
@@ -72,7 +80,15 @@
       justify-items: center;
       transform: rotate(-24deg) scale(1.25);
     }
-    .wm-item { color: #0A192F; font-size: 13px; font-weight: 800; padding: 24px 10px; white-space: nowrap; }
+    .wm-item {
+      color: #0A192F;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      text-align: center;
+      padding: 24px 10px;
+      white-space: nowrap;
+    }
     .status-box {
       max-width: 520px;
       margin: 48px auto;
@@ -83,12 +99,14 @@
       text-align: center;
       font-weight: 600;
     }
-    @media print { body { display: none !important; } }
+    @media print {
+      body { display: none !important; }
+    }
   </style>
 </head>
 <body>
   <div class="topbar">
-    <div>
+    <div class="title-wrap">
       <div class="doc-title" id="docTitle">KH Mathematics Notes</div>
       <div class="doc-meta" id="docMeta">只限線上檢視</div>
     </div>
@@ -111,7 +129,7 @@
     }
 
     const NOTES_MAP = {
-      'kh-locus-notes-2026': './notes/kh-locus-notes-2026.pdf'
+      'kh-locus-notes-2026': './kh-locus-notes-2026.pdf'
     };
 
     const params = new URLSearchParams(window.location.search);
@@ -127,7 +145,10 @@
     document.addEventListener('dragstart', e => e.preventDefault());
     document.addEventListener('keydown', e => {
       const k = e.key.toLowerCase();
-      if ((e.metaKey || e.ctrlKey) && (k === 's' || k === 'p' || k === 'u')) e.preventDefault();
+      if ((e.metaKey || e.ctrlKey) && (k === 's' || k === 'p' || k === 'u')) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
     });
 
     function changeScale(delta) {
@@ -144,6 +165,7 @@
       for (let p = 1; p <= pdfDoc.numPages; p++) {
         const page = await pdfDoc.getPage(p);
         const viewport = page.getViewport({ scale: currentScale });
+
         const card = document.createElement('div');
         card.className = 'page-card';
 
@@ -177,11 +199,13 @@
         statusBox.textContent = '請先喺主頁完成 8 位電話白名單驗證。';
         return;
       }
+
       const fileUrl = NOTES_MAP[docId];
       if (!fileUrl) {
         statusBox.textContent = '找不到指定嘅 Notes 檔案。';
         return;
       }
+
       try {
         pdfDoc = await pdfjsLib.getDocument({ url: fileUrl, withCredentials: false }).promise;
         statusBox.style.display = 'none';
@@ -189,7 +213,7 @@
         wrap.style.display = 'flex';
         await renderAllPages();
       } catch (e) {
-        statusBox.textContent = '載入 Notes 失敗，請確認 notes/kh-locus-notes-2026.pdf 已上傳。';
+        statusBox.textContent = '載入 Notes 失敗，請確認 kh-locus-notes-2026.pdf 已放喺 repo 根目錄。';
       }
     }
 
