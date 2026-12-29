@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>KH Mathematics - Notes 線上檢視器</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #0A192F;
+      color: #F5F3EF;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang HK", sans-serif;
+      min-height: 100vh;
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 16px;
+      background: rgba(10, 25, 47, 0.96);
+      border-bottom: 1px solid rgba(234, 228, 218, 0.18);
+    }
+    .doc-title { font-size: 15px; font-weight: 700; }
+    .doc-meta { font-size: 12px; color: #EAE4DA; opacity: 0.85; }
+    .controls { display: flex; align-items: center; gap: 8px; }
+    .btn {
+      border: 1px solid rgba(234, 228, 218, 0.35);
+      background: transparent;
+      color: #F5F3EF;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .viewer-wrap {
+      max-width: 860px;
+      margin: 18px auto 48px;
+      padding: 0 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .page-card {
+      position: relative;
+      background: #FFFFFF;
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+    }
+    .page-card canvas { display: block; width: 100%; height: auto; pointer-events: none; }
+    .watermark-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      opacity: 0.14;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      align-items: center;
+      justify-items: center;
+      transform: rotate(-24deg) scale(1.25);
+    }
+    .wm-item { color: #0A192F; font-size: 13px; font-weight: 800; padding: 24px 10px; white-space: nowrap; }
+    .status-box {
+      max-width: 520px;
+      margin: 48px auto;
+      padding: 24px;
+      border-radius: 14px;
+      background: #F5F3EF;
+      color: #0A192F;
+      text-align: center;
+      font-weight: 600;
+    }
+    @media print { body { display: none !important; } }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div>
+      <div class="doc-title" id="docTitle">KH Mathematics Notes</div>
+      <div class="doc-meta" id="docMeta">只限線上檢視</div>
+    </div>
+    <div class="controls">
+      <button class="btn" type="button" onclick="changeScale(-0.2)">-</button>
+      <span id="zoomLabel" style="font-size:13px;">100%</span>
+      <button class="btn" type="button" onclick="changeScale(0.2)">+</button>
+    </div>
+  </div>
+
+  <div id="statusBox" class="status-box">驗證檢視權限及載入緊 Notes...</div>
+  <div id="viewerWrap" class="viewer-wrap" style="display:none;"></div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script>
+    const pdfjsLib = window['pdfjs-js'] || window['pdfjsLib'];
+    if (pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc =
+        'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    const NOTES_MAP = {
+      'kh-locus-notes-2026': './notes/kh-locus-notes-2026.pdf'
+    };
+
+    const params = new URLSearchParams(window.location.search);
+    const phone = (params.get('phone') || '').replace(/\D/g, '');
+    const docId = (params.get('doc') || '').trim();
+    const title = params.get('title') || 'KH Mathematics Notes';
+    const dateStr = new Date().toISOString().slice(0, 10);
+
+    let pdfDoc = null;
+    let currentScale = 1.25;
+
+    document.addEventListener('contextmenu', e => e.preventDefault());
+    document.addEventListener('dragstart', e => e.preventDefault());
+    document.addEventListener('keydown', e => {
+      const k = e.key.toLowerCase();
+      if ((e.metaKey || e.ctrlKey) && (k === 's' || k === 'p' || k === 'u')) e.preventDefault();
+    });
+
+    function changeScale(delta) {
+      currentScale = Math.min(2.0, Math.max(0.8, Number((currentScale + delta).toFixed(2))));
+      document.getElementById('zoomLabel').textContent = Math.round((currentScale / 1.25) * 100) + '%';
+      if (pdfDoc) renderAllPages();
+    }
+
+    async function renderAllPages() {
+      const wrap = document.getElementById('viewerWrap');
+      wrap.innerHTML = '';
+      const wmText = `KH MATHS · ${/^\d{8}$/.test(phone) ? phone : 'UNVERIFIED'} · ${dateStr}`;
+
+      for (let p = 1; p <= pdfDoc.numPages; p++) {
+        const page = await pdfDoc.getPage(p);
+        const viewport = page.getViewport({ scale: currentScale });
+        const card = document.createElement('div');
+        card.className = 'page-card';
+
+        const canvas = document.createElement('canvas');
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+
+        const wm = document.createElement('div');
+        wm.className = 'watermark-layer';
+        for (let i = 0; i < 9; i++) {
+          const item = document.createElement('div');
+          item.className = 'wm-item';
+          item.textContent = wmText;
+          wm.appendChild(item);
+        }
+
+        card.appendChild(canvas);
+        card.appendChild(wm);
+        wrap.appendChild(card);
+        await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+      }
+    }
+
+    async function initViewer() {
+      document.getElementById('docTitle').textContent = title;
+      document.getElementById('docMeta').textContent =
+        (/^\d{8}$/.test(phone) ? `已驗證：${phone} · ` : '') + `只限線上檢視 · ${dateStr}`;
+
+      const statusBox = document.getElementById('statusBox');
+      if (!/^\d{8}$/.test(phone)) {
+        statusBox.textContent = '請先喺主頁完成 8 位電話白名單驗證。';
+        return;
+      }
+      const fileUrl = NOTES_MAP[docId];
+      if (!fileUrl) {
+        statusBox.textContent = '找不到指定嘅 Notes 檔案。';
+        return;
+      }
+      try {
+        pdfDoc = await pdfjsLib.getDocument({ url: fileUrl, withCredentials: false }).promise;
+        statusBox.style.display = 'none';
+        const wrap = document.getElementById('viewerWrap');
+        wrap.style.display = 'flex';
+        await renderAllPages();
+      } catch (e) {
+        statusBox.textContent = '載入 Notes 失敗，請確認 notes/kh-locus-notes-2026.pdf 已上傳。';
+      }
+    }
+
+    initViewer();
+  </script>
+</body>
+</html>
