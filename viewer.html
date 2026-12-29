@@ -8,6 +8,9 @@
     html, body {
       margin: 0;
       padding: 0;
+      width: 100%;
+      max-width: 100%;
+      overflow-x: hidden;
       background: #0A192F;
       color: #F5F3EF;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -24,9 +27,7 @@
       background: #0A192F;
       border-bottom: 1px solid rgba(255,255,255,0.12);
     }
-    .title-wrap {
-      min-width: 0;
-    }
+    .title-wrap { min-width: 0; flex: 1; }
     .title {
       font-size: 14px;
       font-weight: 700;
@@ -34,16 +35,8 @@
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    .sub {
-      font-size: 11px;
-      opacity: 0.75;
-    }
-    .controls {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-shrink: 0;
-    }
+    .sub { font-size: 11px; opacity: 0.75; }
+    .controls { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
     .controls button {
       background: #162B4D;
       color: #F5F3EF;
@@ -54,11 +47,11 @@
       cursor: pointer;
     }
     .wrap {
-      padding: 14px 10px 36px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 16px;
+      width: 100%;
+      max-width: 100%;
+      box-sizing: border-box;
+      padding: 10px 6px 36px;
+      display: block;
     }
     .status {
       margin: 24px auto;
@@ -72,6 +65,10 @@
     }
     .page-card {
       position: relative;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      margin: 0 0 16px 0;
       background: #FFFFFF;
       border-radius: 10px;
       overflow: hidden;
@@ -81,6 +78,9 @@
     }
     canvas {
       display: block;
+      width: 100%;
+      max-width: 100%;
+      height: auto;
     }
     .watermark-layer {
       position: absolute;
@@ -94,7 +94,7 @@
     }
     .wm-item {
       color: #0A192F;
-      font-size: 16px;
+      font-size: 15px;
       font-weight: 800;
       line-height: 1.55;
       letter-spacing: 0.4px;
@@ -111,35 +111,29 @@
       <div class="sub">只限線上檢視</div>
     </div>
     <div class="controls">
-      <button type="button" onclick="changeScale(-0.15)">-</button>
-      <span id="zoomLabel" style="font-size:12px;min-width:42px;text-align:center;">100%</span>
-      <button type="button" onclick="changeScale(0.15)">+</button>
+      <button type="button" onclick="changeZoom(-15)">-</button>
+      <span id="zoomLabel" style="font-size:12px;min-width:44px;text-align:center;">100%</span>
+      <button type="button" onclick="changeZoom(15)">+</button>
     </div>
   </div>
-
   <div class="wrap" id="viewerWrap">
     <div class="status" id="statusBox">驗證檢視權限及載入緊 Notes...</div>
   </div>
-
   <script type="module">
     import * as pdfjsLib from 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/build/pdf.min.mjs';
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/build/pdf.worker.min.mjs';
 
-    const NOTES_MAP = {
-      'kh-locus-notes-2026': './kh-locus-notes-2026.pdf'
-    };
-
+    const NOTES_MAP = { 'kh-locus-notes-2026': './kh-locus-notes-2026.pdf' };
     const params = new URLSearchParams(window.location.search);
     const phone = (params.get('phone') || '').replace(/\D/g, '');
     const studentName = (params.get('name') || 'KH 學生').trim();
     const docId = (params.get('doc') || '').trim();
     const title = params.get('title') || 'KH Mathematics Notes';
     const dateStr = new Date().toISOString().slice(0, 10);
-
     document.getElementById('docTitle').textContent = title;
 
     let pdfDoc = null;
-    let currentScale = 1.25;
+    let zoomPct = 100;
 
     document.addEventListener('contextmenu', e => e.preventDefault());
     document.addEventListener('dragstart', e => e.preventDefault());
@@ -151,42 +145,39 @@
       }
     });
 
-    window.changeScale = function(delta) {
-      currentScale = Math.min(2.0, Math.max(0.8, Number((currentScale + delta).toFixed(2))));
-      document.getElementById('zoomLabel').textContent = Math.round((currentScale / 1.25) * 100) + '%';
+    window.changeZoom = function(delta) {
+      zoomPct = Math.min(180, Math.max(80, zoomPct + delta));
+      document.getElementById('zoomLabel').textContent = zoomPct + '%';
       if (pdfDoc) renderAllPages();
     };
 
     async function renderAllPages() {
       const wrap = document.getElementById('viewerWrap');
       wrap.innerHTML = '';
-
+      const containerWidth = Math.max(240, wrap.clientWidth - 12);
       const idPart = /^\d{8}$/.test(phone) ? phone : 'UNVERIFIED';
       const wmText = `KH Mathematics ：\n只供以下學生參考\n${studentName}\n${idPart}\n${dateStr}`;
 
       for (let p = 1; p <= pdfDoc.numPages; p++) {
         const page = await pdfDoc.getPage(p);
-        const viewport = page.getViewport({ scale: currentScale });
+        const baseViewport = page.getViewport({ scale: 1 });
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const fitScale = (containerWidth / baseViewport.width) * (zoomPct / 100);
+        const viewport = page.getViewport({ scale: fitScale * dpr });
 
         const card = document.createElement('div');
         card.className = 'page-card';
-
         const canvas = document.createElement('canvas');
         canvas.width = viewport.width;
         canvas.height = viewport.height;
-
-        const ctx = canvas.getContext('2d');
-        await page.render({ canvasContext: ctx, viewport }).promise;
+        await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
 
         const wm = document.createElement('div');
         wm.className = 'watermark-layer';
-
-        for (let i = 0; i < 1; i++) {
-          const item = document.createElement('div');
-          item.className = 'wm-item';
-          item.textContent = wmText;
-          wm.appendChild(item);
-        }
+        const item = document.createElement('div');
+        item.className = 'wm-item';
+        item.textContent = wmText;
+        wm.appendChild(item);
 
         card.appendChild(canvas);
         card.appendChild(wm);
@@ -208,7 +199,6 @@
         statusBox.textContent = '載入 Notes 失敗：' + (err && err.message ? err.message : err);
       }
     }
-
     init();
   </script>
 </body>
